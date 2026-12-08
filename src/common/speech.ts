@@ -164,9 +164,10 @@ export function createWebAudioPlayer(): { unlock: () => void; play: PlayAudio } 
   return { unlock, play };
 }
 
-/** 表示中の回答 HTML から読み上げ用テキストを作る。コードは読まず、数式は TeX を読む。 */
+/** 表示中の回答 HTML から読み上げ用テキストを作る。コードと参照元は読まず、数式は TeX を読む。 */
 export function extractSpeechText(root: HTMLElement): string {
   const clone = root.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll(".web-sources, .search-suggestions").forEach((node) => node.remove());
   clone.querySelectorAll(".katex").forEach((node) => {
     const tex = node.querySelector('annotation[encoding="application/x-tex"]')?.textContent;
     node.replaceWith(tex ?? node.textContent ?? "");

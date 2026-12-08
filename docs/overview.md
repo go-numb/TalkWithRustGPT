@@ -11,13 +11,14 @@ Rust バックエンド + React/TypeScript フロントエンドで構成され�
 |---------|-----------|---------|
 | ChatGPT | OpenAI | テキスト会話・画像理解 |
 | Claude | Anthropic | テキスト会話・画像理解 |
-| Gemini | Google | テキスト会話・画像理解 |
+| Gemini | Google | テキスト会話・画像理解・Web 検索 |
 | DALL-E 3 | OpenAI | 画像生成（`/image` コマンド経由） |
 
 ## 主な機能
 
 - **マルチ AI 切り替え**: Claude / ChatGPT / Gemini をボタン一つで切り替え
 - **モデル性能切り替え**: 高性能モデル / 経済的モデルの二段階切り替え
+- **Web 検索 (Gemini)**: 必要に応じて Google 検索や URL のページを参照し、参照元を表示
 - **音声入力**: Web Speech API を使った日本語音声認識
 - **画像入力**: クリップボードへの貼り付けやドラッグ＆ドロップによる画像送信
 - **ファイルドラッグ＆ドロップ**: テキストファイルをチャットに読み込み
@@ -64,6 +65,7 @@ TalkWithRustGPT/
 │   │   ├── image.tsx             # 画像表示・変換コンポーネント
 │   │   └── prompts.tsx           # プリセットプロンプト定義
 │   └── common/
+│       ├── references.ts         # Web 検索の参照元の表示
 │       └── string.tsx            # 文字列ユーティリティ
 ├── src-tauri/                    # バックエンド (Rust)
 │   └── src/
@@ -72,6 +74,7 @@ TalkWithRustGPT/
 │       │   ├── chatgpt.rs        # ChatGPT API クライアント
 │       │   ├── claude.rs         # Claude API クライアント
 │       │   ├── gemini.rs         # Gemini API クライアント
+│       │   ├── web.rs            # Gemini の Web 検索 (ツール定義・参照元)
 │       │   ├── message.rs        # メッセージ履歴管理
 │       │   ├── filetitle.rs      # ファイル名生成
 │       │   └── utils.rs          # 共通ユーティリティ

@@ -1,4 +1,4 @@
-import { Button, Flex, Form, Radio, Select, Typography } from "antd";
+import { Button, Flex, Form, Radio, Select, Switch, Typography } from "antd";
 import { LoadingOutlined, MutedOutlined, SoundOutlined } from "@ant-design/icons";
 
 import {
@@ -7,6 +7,7 @@ import {
 import { TtsVoice } from "../common/speech";
 
 export interface Props {
+  webSearch: boolean;
   tts: TtsSettings;
   // 環境変数を反映した既定値。一覧にない値でも選択肢に残す。
   ttsDefaults: TtsSettings;
@@ -16,6 +17,7 @@ export interface Props {
   imageSizeOptions: readonly number[];
   // 試聴中の声と状態。試聴中でなければ null。
   preview: { voice: TtsVoice; state: "loading" | "playing" } | null;
+  onWebSearchChange: (enabled: boolean) => void;
   onTtsChange: (patch: Partial<TtsSettings>) => void;
   onTtsVoiceChange: (voice: TtsVoice) => void;
   onTtsReset: () => void;
@@ -54,6 +56,20 @@ export const SettingsComponent = (props: Props) => {
   return (
     <Flex vertical gap="middle" style={{ padding: "0 8px 96px" }}>
       <Form layout="horizontal" labelCol={{ flex: "96px" }} labelAlign="left" colon={false}>
+        <Typography.Title level={5}>Web検索（Gemini）</Typography.Title>
+        <Form.Item
+          label="検索"
+          extra="最新情報などが必要な質問では Gemini が自動で Google 検索し、回答の下に参照元を表示します。質問に URL を書くと、そのページを読んで答えます。検索には Gemini API の追加料金がかかる場合があります。"
+        >
+          <Switch
+            checked={props.webSearch}
+            aria-label="Gemini の Web検索"
+            checkedChildren="オン"
+            unCheckedChildren="オフ"
+            onChange={props.onWebSearchChange}
+          />
+        </Form.Item>
+
         <Typography.Title level={5}>読み上げ</Typography.Title>
         <Form.Item label="モデル">
           <Select

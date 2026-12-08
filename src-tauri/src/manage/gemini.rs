@@ -1,4 +1,4 @@
-use crate::manage::{self, message::Message, utils};
+use crate::manage::{self, message::Message, utils, web};
 
 use super::utils::get_env;
 use reqwest::Client;
@@ -14,6 +14,7 @@ pub async fn gemini_request(
     b: u8,
     msg: &str,
     src: &str,
+    web_search: bool,
     state: State<'_, Arc<Mutex<manage::message::Shelf>>>,
 ) -> Result<String, String> {
     let start_time = chrono::Local::now();
@@ -50,34 +51,7 @@ pub async fn gemini_request(
     };
 
     // request
-    let body = if system_prompt.is_empty() {
-        json!({
-            "contents": messages.iter().map(|m| {
-                json!({
-                    // roleがuserの場合はuser、それ以外はmodel as assistant
-                    "role": if m.role == "user" { "user" } else { "model" },
-                    "parts": to_content(m.clone()),
-                })
-            }).collect::<Vec<_>>(),
-        })
-    } else {
-        // println!("systemInstruction: {}", system_prompt);
-        json!({
-            "systemInstruction": {
-                "parts": [
-                    {
-                        "text": system_prompt,
-                    }
-                ],
-            },
-            "contents": messages.iter().map(|m| {
-                json!({
-                    "role": if m.role == "user" { "user" } else { "model" },
-                    "parts": to_content(m.clone()),
-                })
-            }).collect::<Vec<_>>(),
-        })
-    };
+    let body = request_body(&messages, &system_prompt, web_search);
     let res = match inner(set_model, body).await {
         Ok(res) => res,
         Err(e) => return Err(format!("Request error: {}", e)),
@@ -95,10 +69,12 @@ pub async fn gemini_request(
 
     manage::utils::say(text.to_string());
 
-    let markdown_content = manage::utils::convert_markdown_to_html(text.as_str())?;
+    // 参照元は表示だけに使い、会話履歴と棒読みちゃんには回答の本文だけを渡す
+    let html = manage::utils::convert_markdown_to_html(text.as_str())?
+        + &web::references_html(&web::sources(&res), web::search_suggestions(&res));
 
     Ok(manage::utils::create_response(
-        markdown_content.as_str(),
+        html.as_str(),
         set_model,
         token_count,
         start_time,
@@ -119,6 +95,25 @@ pub fn model() -> (String, String) {
     };
 
     (high_model, low_model)
+}
+
+fn request_body(messages: &[Message], system_prompt: &str, web_search: bool) -> Value {
+    let mut body = json!({
+        "contents": messages.iter().map(|m| {
+            json!({
+                // roleがuserの場合はuser、それ以外はmodel as assistant
+                "role": if m.role == "user" { "user" } else { "model" },
+                "parts": to_content(m.clone()),
+            })
+        }).collect::<Vec<_>>(),
+    });
+    if !system_prompt.is_empty() {
+        body["systemInstruction"] = json!({ "parts": [{ "text": system_prompt }] });
+    }
+    if web_search {
+        body["tools"] = web::tools();
+    }
+    body
 }
 
 pub fn to_content(message: Message) -> Value {
@@ -185,6 +180,64 @@ mod tests {
     use super::*;
     use base64::Engine;
     use serde_json::json;
+
+    fn message(role: &str, content: &str) -> Message {
+        Message {
+            role: role.to_string(),
+            content: content.to_string(),
+            src: None,
+        }
+    }
+
+    #[test]
+    fn test_request_body_adds_tools_only_when_web_search_is_on() {
+        let messages = [message("user", "質問"), message("assistant", "回答")];
+
+        let off = request_body(&messages, "", false);
+        assert_eq!(
+            off,
+            json!({ "contents": [
+                { "role": "user", "parts": [{ "text": "質問" }] },
+                { "role": "model", "parts": [{ "text": "回答" }] },
+            ]})
+        );
+
+        let on = request_body(&messages, "厳格に", true);
+        assert_eq!(on["contents"], off["contents"]);
+        assert_eq!(on["systemInstruction"]["parts"][0]["text"], "厳格に");
+        assert_eq!(
+            on["tools"],
+            json!([{ "googleSearch": {} }, { "urlContext": {} }])
+        );
+    }
+
+    /// 実 API を呼ぶ。GOOGLE_GEMINI_API_KEY を設定して `cargo test -- --ignored live` で実行する。
+    /// モデルは GEMINI_MODELS の 2 つを使う。
+    #[tokio::test]
+    #[ignore]
+    async fn live_gemini_web_search_returns_sources() {
+        dotenv::dotenv().ok();
+        let (high, low) = model();
+        for use_model in [high, low] {
+            // 会話の続きとして、検索が必要な質問と URL を読む質問をする
+            let mut messages = vec![message("user", "こんにちは"), message("assistant", "こんにちは。")];
+            for question in [
+                "今日の東京の天気をWebで検索して、1文で教えてください。",
+                "https://www.rust-lang.org/ を読んで、1文で要約してください。",
+            ] {
+                messages.push(message("user", question));
+                let res = inner(&use_model, request_body(&messages, "簡潔に答える", true))
+                    .await
+                    .unwrap();
+                let (text, tokens) = get_content_for_gemini(&res)
+                    .unwrap_or_else(|e| panic!("{}: {}", use_model, e));
+                let sources = web::sources(&res);
+                println!("{} ({} tokens): {}\n{:?}", use_model, tokens, text, sources);
+                assert!(!sources.is_empty(), "{}: {}", use_model, question);
+                messages.push(message("assistant", &text));
+            }
+        }
+    }
 
     #[tokio::test]
     async fn test_request() {

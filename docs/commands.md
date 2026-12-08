@@ -76,7 +76,7 @@ invoke("chatgpt_request_to_dell3", { size: number, msg: string }) => Promise<str
 Gemini API にリクエストを送信します。
 
 ```typescript
-invoke("gemini_request", { b: number, msg: string, src: string }) => Promise<string>
+invoke("gemini_request", { b: number, msg: string, src: string, webSearch: boolean }) => Promise<string>
 ```
 
 | パラメータ | 型 | 説明 |
@@ -84,8 +84,12 @@ invoke("gemini_request", { b: number, msg: string, src: string }) => Promise<str
 | `b` | `u8` | モデル選択。`1` = 高性能、`0` = 経済的 |
 | `msg` | `string` | ユーザーのメッセージ |
 | `src` | `string` | 画像の Base64 データ URL (なければ空文字) |
+| `webSearch` | `boolean` | `true` で Web 検索 (`googleSearch`) と URL の読み取り (`urlContext`) を許可 |
 
-**戻り値**: マークダウン変換済み HTML + モデル情報
+**戻り値**: マークダウン変換済み HTML + 参照元 (Web 検索した場合) + モデル情報
+
+参照元は `<div class="web-sources">`、Google の検索候補は `<div class="search-suggestions" data-html="...">` として付きます。
+検索候補はフロントエンドの `mountSearchSuggestions` (`src/common/references.ts`) が Shadow DOM に展開して表示します。
 
 ---
 

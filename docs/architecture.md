@@ -20,6 +20,7 @@
 │  │   ├── chatgpt.rs ──► OpenAI API            │
 │  │   ├── claude.rs  ──► Anthropic API         │
 │  │   ├── gemini.rs  ──► Google Gemini API     │
+│  │   ├── web.rs (Gemini の Web 検索・参照元)  │
 │  │   ├── message.rs (Shelf / メッセージ管理)  │
 │  │   ├── filetitle.rs (ファイル名生成)        │
 │  │   └── utils.rs (共通処理・レスポンス整形)  │
@@ -73,6 +74,7 @@ Messages
 ```
 フロントエンド
   ↓ invoke("claude_request" | "chatgpt_request" | "gemini_request", {b, msg, src})
+  ↓ ※ gemini_request は webSearch も渡す
 Rust: XXX_request()
   ↓ Shelf.add_to_messages("user", msg, src)       // ユーザーメッセージを履歴に追加
   ↓ Shelf.get_messages()                           // 履歴取得

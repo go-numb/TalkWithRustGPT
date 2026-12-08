@@ -54,8 +54,10 @@ import {
   toArrayBuffer,
 } from "./common/speech";
 import {
-  BUILTIN_TTS_DEFAULTS, TtsSettings, loadSavedTtsSettings, mergeTtsSettings, storeSavedTtsSettings,
+  BUILTIN_TTS_DEFAULTS, TtsSettings, loadSavedTtsSettings, loadWebSearch, mergeTtsSettings, storeSavedTtsSettings,
+  storeWebSearch,
 } from "./common/settings";
+import { clickedLink, mountSearchSuggestions } from "./common/references";
 
 type Fields = {
   b?: number;
@@ -72,6 +74,7 @@ interface ChatRequest {
   readonly src: string;
   readonly ai: number;
   readonly model: number;
+  readonly webSearch: boolean;
 }
 
 const AI_NAMES = ["Claude", "ChatGPT", "Gemini"];
@@ -112,6 +115,7 @@ export const App = () => {
   const [savedTts, setSavedTts] = useState<Partial<TtsSettings>>(loadSavedTtsSettings);
   const ttsSettings = mergeTtsSettings(ttsDefaults, savedTts);
   const voiceNameOf = (voice: TtsVoice) => voice === "female" ? ttsSettings.femaleVoice : ttsSettings.maleVoice;
+  const [webSearch, setWebSearch] = useState(loadWebSearch);
   const [activeTab, setActiveTab] = useState("chat");
 
   useEffect(() => () => { speechSession.stop(); }, [speechSession]);
@@ -198,6 +202,7 @@ export const App = () => {
     code.forEach((block) => {
       hljs.highlightBlock(block as HTMLElement);
     });
+    if (resultRef.current) mountSearchSuggestions(resultRef.current);
   }, [result]);
 
   useEffect(() => {
@@ -387,6 +392,7 @@ export const App = () => {
           : request.ai === 1 ? "chatgpt_request" : "gemini_request";
         const response = await invoke<string>(command, {
           b: request.model, msg: request.msg, src: request.src,
+          ...(command === "gemini_request" && { webSearch: request.webSearch }),
         });
         setResult(response);
         setResultImageUrl(null);
@@ -417,7 +423,7 @@ export const App = () => {
 
     const isImageCommand = /^\/image(?:\s|$)/.test(command);
     const isLocalCommand = command === "/raw" || command === "/all" || isImageCommand;
-    const request: ChatRequest = { msg: request_message, src: imageUrl || "", ai: AI, model };
+    const request: ChatRequest = { msg: request_message, src: imageUrl || "", ai: AI, model, webSearch };
 
     if (requestQueue.isRunning) {
       if (isLocalCommand) {
@@ -647,7 +653,7 @@ export const App = () => {
                   ref={resultRef}
                   className="code-container markdown-body"
                   onClick={(e) => {
-                    const anchor = (e.target as HTMLElement).closest("a");
+                    const anchor = clickedLink(e.nativeEvent);
                     if (anchor && anchor.href) {
                       e.preventDefault();
                       openUrl(anchor.href).catch(() => {
@@ -803,6 +809,7 @@ export const App = () => {
 
   const settingsTab = (
     <SettingsComponent
+      webSearch={webSearch}
       tts={ttsSettings}
       ttsDefaults={ttsDefaults}
       ttsVoice={ttsVoice}
@@ -810,6 +817,10 @@ export const App = () => {
       imageMaxSize={imageMaxSize}
       imageSizeOptions={IMAGE_SIZE_OPTIONS}
       preview={preview}
+      onWebSearchChange={(enabled) => {
+        setWebSearch(enabled);
+        storeWebSearch(enabled);
+      }}
       onTtsChange={update_tts_settings}
       onTtsVoiceChange={(voice) => {
         setTtsVoice(voice);
