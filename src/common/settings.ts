@@ -1,5 +1,5 @@
-// 設定タブで管理する読み上げ設定。
-// 優先順位: 設定タブで変更した値 (localStorage) > 環境変数 (Rust の tts_defaults) > 既定値。
+// 設定タブで管理する設定。
+// 読み上げ設定の優先順位: 設定タブで変更した値 (localStorage) > 環境変数 (Rust の tts_defaults) > 既定値。
 
 export interface TtsSettings {
   model: string;
@@ -115,6 +115,26 @@ export function storeSavedTtsSettings(saved: Partial<TtsSettings>): void {
   try {
     if (Object.keys(saved).length === 0) localStorage.removeItem(STORAGE_KEY);
     else localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  } catch {
+    // 保存できない環境でも、この起動中の設定は使える。
+  }
+}
+
+const WEB_SEARCH_KEY = "webSearch";
+
+/** Gemini の Web 検索。オフにしたときだけ保存し、それ以外はオンとして扱う。 */
+export function loadWebSearch(): boolean {
+  try {
+    return localStorage.getItem(WEB_SEARCH_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function storeWebSearch(enabled: boolean): void {
+  try {
+    if (enabled) localStorage.removeItem(WEB_SEARCH_KEY);
+    else localStorage.setItem(WEB_SEARCH_KEY, "off");
   } catch {
     // 保存できない環境でも、この起動中の設定は使える。
   }

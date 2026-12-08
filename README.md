@@ -36,6 +36,7 @@ API: Google Gemini with image
 - [x] textfile drug and drop, insert message.
 - [x] read AI answers aloud with Gemini TTS (female / male voice)
 - [x] settings tab (TTS model, voices, image resize limit)
+- [x] Gemini web search: Google Search + URL reading, with sources (on/off in settings tab)
 
 ## Required
 set env CHATGPTTOKEN  

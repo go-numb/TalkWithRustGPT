@@ -11,7 +11,8 @@ const compiled = ts.transpileModule(source, {
 }).outputText;
 const {
   BUILTIN_TTS_DEFAULTS, FEMALE_VOICES, MALE_VOICES, TTS_MODELS,
-  isTtsId, loadSavedTtsSettings, mergeTtsSettings, parseSavedTtsSettings, storeSavedTtsSettings, withCurrentOption,
+  isTtsId, loadSavedTtsSettings, loadWebSearch, mergeTtsSettings, parseSavedTtsSettings, storeSavedTtsSettings,
+  storeWebSearch, withCurrentOption,
 } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 
 test('settings saved in the settings tab override the defaults field by field', () => {
@@ -71,6 +72,25 @@ test('stores only overrides and removes the key when cleared', () => {
     delete globalThis.localStorage;
   }
   assert.deepEqual(loadSavedTtsSettings(), {}, 'missing storage falls back to no overrides');
+});
+
+test('web search is on unless it was turned off', () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  try {
+    assert.equal(loadWebSearch(), true);
+    storeWebSearch(false);
+    assert.equal(loadWebSearch(), false);
+    storeWebSearch(true);
+    assert.equal(loadWebSearch(), true);
+  } finally {
+    delete globalThis.localStorage;
+  }
+  assert.equal(loadWebSearch(), true, 'missing storage keeps the default');
 });
 
 test('built-in defaults are listed and voice lists do not overlap', () => {

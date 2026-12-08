@@ -117,17 +117,26 @@ pub fn get_content_for_claude(v: &Value) -> Result<(String, u64), String> {
 }
 
 pub fn get_content_for_gemini(v: &Value) -> Result<(String, u64), String> {
-    let text = v
-        .get("candidates")
-        .and_then(|c| c.get(0))
-        .and_then(|c| c.get("content"))
-        .and_then(|c| c.get("parts"))
-        .and_then(|p| p.get(0))
-        .and_then(|p| p.get("text"))
-        .ok_or(format!("part.text not found, error: {:?}", v))?
-        .as_str()
-        .expect("part.text is not a string")
-        .to_string();
+    if let Some(message) = v["error"]["message"].as_str() {
+        return Err(message.to_string());
+    }
+
+    // Web 検索を使うと、本文が複数の part に分かれたり、思考や検索の part が混ざったりする
+    let candidate = &v["candidates"][0];
+    let text = candidate["content"]["parts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|part| part["thought"] != true)
+        .filter_map(|part| part["text"].as_str())
+        .collect::<String>();
+    if text.is_empty() {
+        return Err(format!(
+            "part.text not found (finishReason: {}, blockReason: {})",
+            candidate["finishReason"], v["promptFeedback"]["blockReason"]
+        ));
+    }
+
     let tokens = v["usageMetadata"]["totalTokenCount"].as_u64().unwrap_or(0);
     Ok((text, tokens))
 }
@@ -295,6 +304,38 @@ mod tests {
         }"#).unwrap();
         let (_, tokens) = get_content_for_gemini(&v).unwrap();
         assert_eq!(tokens, 30);
+    }
+
+    #[test]
+    fn test_get_content_for_gemini_joins_answer_parts_only() {
+        let v: Value = serde_json::from_str(
+            r#"{"candidates": [{"content": {"parts": [
+                {"text": "検索する", "thought": true},
+                {"toolCall": {"toolType": "GOOGLE_SEARCH_WEB"}},
+                {"text": "前半。"},
+                {"text": "後半。"}
+            ]}}]}"#,
+        )
+        .unwrap();
+        assert_eq!(get_content_for_gemini(&v).unwrap().0, "前半。後半。");
+    }
+
+    #[test]
+    fn test_get_content_for_gemini_reports_api_error_and_empty_answer() {
+        let v: Value = serde_json::from_str(
+            r#"{"error": {"code": 400, "message": "Search is not supported"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            get_content_for_gemini(&v).unwrap_err(),
+            "Search is not supported"
+        );
+
+        let v: Value =
+            serde_json::from_str(r#"{"candidates": [{"finishReason": "TOO_MANY_TOOL_CALLS"}]}"#)
+                .unwrap();
+        let err = get_content_for_gemini(&v).unwrap_err();
+        assert!(err.contains("TOO_MANY_TOOL_CALLS"), "{}", err);
     }
 
     #[test]

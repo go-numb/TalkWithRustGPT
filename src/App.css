@@ -116,6 +116,20 @@ button {
   padding: 10px;
 }
 
+/* Gemini の Web 検索の参照元 */
+.web-sources {
+  margin: 16px 0 8px;
+  padding-top: 8px;
+  border-top: 1px solid #8884;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+.markdown-body .web-sources p {
+  margin: 0;
+  font-weight: 600;
+}
+
 .line_wrap {
   display: flex;
   justify-content: left;

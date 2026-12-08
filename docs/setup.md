@@ -92,6 +92,13 @@ cd src-tauri
 cargo test --lib -- --ignored live_gemini_tts
 ```
 
+Gemini の Web 検索の実 API を使う確認 (`GEMINI_MODELS` の 2 モデルで検索と URL の読み取りを実行):
+
+```bash
+cd src-tauri
+cargo test --lib -- --ignored live_gemini_web_search
+```
+
 ## 棒読みちゃんの設定 (オプション)
 
 音声読み上げ機能を使用する場合:
